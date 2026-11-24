@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Benchmark · SegLite-CT</title>
+<meta name="theme-color" content="#f3f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1316" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="img/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="js/isolate.js"></script>
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/bench.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="brand">
+    <a class="logo" href="./" aria-label="SegLite-CT, home">
+      <picture>
+        <source srcset="img/logo-dark.webp" media="(prefers-color-scheme: dark)">
+        <img src="img/logo.webp" width="900" height="256" alt="SegLite-CT">
+      </picture>
+    </a>
+    <nav aria-label="Pages">
+      <a href="./">App</a>
+      <a href="bench.html" aria-current="page">Benchmark</a>
+    </nav>
+  </div>
+  <div class="hero">
+    <h1>Benchmark <span class="hot">on this device</span></h1>
+  </div>
+  <p class="notice" role="note">
+    Runs several examinations one after another on this device and records how long each takes.
+    <strong>Nothing is uploaded:</strong> the results stay in this page until you download them.
+    Keep this page in front and the screen on while it runs. <a href="./">Back to the app</a>
+  </p>
+</header>
+
+<main id="main">
+  <section class="card" aria-labelledby="h-env">
+    <h2 id="h-env">This device</h2>
+    <dl id="env" class="info"></dl>
+    <ul id="env-warnings" class="warnings" hidden></ul>
+    <div id="interrupted" class="error" role="alert" hidden>
+      <p id="interrupted-text"></p>
+      <div class="row wrap">
+        <button type="button" id="int-stay" hidden>Do not continue</button>
+        <button type="button" id="int-json">Download what was recorded (.json)</button>
+        <button type="button" id="int-discard">Discard it</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-std">
+    <h2 id="h-std">Standard benchmark</h2>
+    <p id="std-note" class="muted">Looking for the standard set…</p>
+    <form id="std-form" class="row wrap">
+      <label>Examinations
+        <select id="set">
+          <option value="all" selected>All 10 examinations</option>
+          <option value="first3">First 3 examinations</option>
+        </select>
+      </label>
+      <label>Compute on
+        <select id="backend">
+          <option value="wasm" selected>CPU (WebAssembly)</option>
+          <option value="webgpu">GPU (WebGPU)</option>
+          <option value="auto">Automatic</option>
+        </select>
+      </label>
+      <label>Memory use
+        <select id="memory">
+          <option value="auto" selected>Automatic (fast; low memory if that fails)</option>
+          <option value="fast">Fast only</option>
+          <option value="low">Low memory only</option>
+        </select>
+      </label>
+      <label>CPU threads
+        <input type="number" id="threads" min="1" max="16" step="1" placeholder="default" inputmode="numeric">
+      </label>
+      <label>Device label
+        <input type="search" id="label" placeholder="e.g. iPhone 16 Pro, on charger" autocomplete="off">
+      </label>
+      <label class="check"><input type="checkbox" id="fresh"> Restart the engine before every examination</label>
+      <label class="check" id="resume-wrap" hidden><input type="checkbox" id="resume" checked> Continue the interrupted run</label>
+      <button type="submit" id="btn-std" class="primary" disabled>Run standard benchmark</button>
+      <button type="button" id="btn-stop" hidden>Stop</button>
+    </form>
+    <div class="progress">
+      <progress id="progress" max="1" value="0" aria-labelledby="status" hidden></progress>
+      <p id="status" role="status" aria-live="polite">Loading…</p>
+    </div>
+    <div id="error" class="error" role="alert" hidden></div>
+    <p class="muted">Memory use: "Fast" and "Low memory" give the same result; low memory needs well under half the memory and takes longer.
+      <strong>Automatic</strong> runs in fast and, if that fails (an error, or the browser ending the page), runs again in low memory.
+      <strong>Fast only</strong> and <strong>Low memory only</strong> use that mode and report a failure as a failure.
+      A benchmark is always in one mode from the first examination to the last: when Automatic falls back, the whole run starts again in low memory, and what was done in fast is kept in the results file apart, as the abandoned attempt.
+      Use the first 3 on a slow or memory-limited device; they are the first 3 of the 10, so the results line up scan for scan. The set chosen is written into the results.
+      If the browser ends this page during an examination (a phone does that when memory runs out), reopen or reload it: the run carries on. In Automatic, if that happened in fast, it starts again from the first examination in low memory; otherwise the examination is recorded as lost and the run goes on with the next one.
+      Restarting the engine before every examination is an experiment for devices that run out of memory; in desktop Chromium it uses more memory, not less, because the browser is slow to give back what the old engine held.</p>
+  </section>
+
+  <details class="card" id="manual">
+    <summary>Other examinations (manual mode)</summary>
+    <div class="row wrap">
+      <button type="button" id="btn-files">Choose NIfTI files</button>
+      <input type="file" id="in-files" multiple hidden>
+      <label>or a list on this site
+        <input type="search" id="list-url" placeholder="benchdata/list.json" autocomplete="off" spellcheck="false">
+      </label>
+      <button type="button" id="btn-list">Load list</button>
+    </div>
+    <p class="muted">Files: every <code>.nii</code> / <code>.nii.gz</code> is one examination. A file named like an examination plus
+      <code>_ref</code>, <code>_python</code>, <code>_seg</code>, <code>_refined</code> or <code>_nearest</code> (for example <code>s0013.nii.gz</code> and
+      <code>s0013_ref.nii.gz</code>) is taken as the Python label map for it and compared with the result.
+      Backend, threads and device label are taken from the settings above.</p>
+    <p id="cases-summary" role="status">No examinations chosen.</p>
+    <div class="row wrap">
+      <label>Output detail
+        <select id="mode">
+          <option value="refined" selected>Refined boundaries</option>
+          <option value="nearest">Nearest neighbour</option>
+        </select>
+      </label>
+      <label>Only the first
+        <input type="number" id="limit" min="1" step="1" placeholder="all" inputmode="numeric">
+      </label>
+      <label class="check"><input type="checkbox" id="keep"> Keep the label maps</label>
+      <button type="button" id="btn-run" disabled>Run these examinations</button>
+    </div>
+  </details>
+
+  <section class="card" aria-labelledby="h-results" id="results-section" hidden>
+    <h2 id="h-results">Results</h2>
+    <dl id="summary" class="info summary"></dl>
+    <div class="row wrap">
+      <button type="button" id="dl-json">Download results (.json)</button>
+      <button type="button" id="dl-csv">Download table (.csv)</button>
+      <button type="button" id="dl-tar" hidden>Download label maps (.tar)</button>
+      <button type="button" id="copy-json">Copy results</button>
+    </div>
+    <div class="table-wrap">
+      <table id="table">
+        <caption>One row per examination. Total is from the file being handed to the page until the label map is back; the first examination after a start also pays for loading and compiling the model, shown as start-up.</caption>
+        <thead><tr>
+          <th scope="col">Examination</th>
+          <th scope="col" class="num">Voxels (M)</th>
+          <th scope="col" class="num">3 mm grid (M)</th>
+          <th scope="col">Backend</th>
+          <th scope="col" class="num">Start-up (s)</th>
+          <th scope="col" class="num">Total (s)</th>
+          <th scope="col" class="num">Network (s)</th>
+          <th scope="col" class="num">Differ</th>
+          <th scope="col" class="num">Mean Dice</th>
+          <th scope="col">Notes</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<footer class="muted">Research use only. Not a medical device. The standard set is taken from the TotalSegmentator CT dataset (Wasserthal et al., CC BY 4.0, <span>doi:10.5281/zenodo.10047292</span>).</footer>
+</body>
+</html>
