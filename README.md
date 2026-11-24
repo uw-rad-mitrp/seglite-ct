@@ -55,3 +55,9 @@ OpenJPEG and OpenJPH through the Cornerstone codecs (MIT/BSD). Label definitions
 examinations come from the TotalSegmentator CT dataset (Wasserthal et al., Radiology: Artificial
 Intelligence 2023; dataset CC BY 4.0, doi:10.5281/zenodo.10047292). SegLite-CT is an independent
 project and is not affiliated with TotalSegmentator.
+
+## License
+
+The code in this repository is released under the [Apache License 2.0](LICENSE). The files in
+`vendor/` keep their own licences, which are included there. The examinations in
+`testdata/bench10/` are from the TotalSegmentator CT dataset and remain under CC BY 4.0.
