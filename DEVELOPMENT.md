@@ -5,6 +5,10 @@ works and what was checked.
 
 ## Branding, standards and static hosting (2026-11-24)
 
+Later the same day the benchmark page's "Compute on" default changed from "CPU (WebAssembly)" to
+"Automatic", the same as the app. Older notes below that describe the benchmark's default as CPU
+predate this; results files record the backend asked for and the one used.
+
 - **Logos.** `img/logo.webp` (wordmark) and `img/mark.webp` come from the supplied artwork;
   `-dark` variants recolour the ink and slate for dark backgrounds and are chosen with
   `<picture>` / `prefers-color-scheme`. Icons (`favicon.ico`, `img/icon-*.png`,
