@@ -3,3 +3,5 @@ __pycache__/
 benchdata/
 testdata/*.zip
 .DS_Store
+*.egg-info/
+build/
