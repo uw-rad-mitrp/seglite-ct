@@ -15,21 +15,66 @@ export function release(...arrays) {
   }
 }
 
-/** Normalise, and centre in air of at least `minSize`, rounded up to the network stride. */
+/**
+ * MR, seglite_mr/preprocess.py::to_unit, first half: the two percentiles (in percent) of the
+ * volume that its intensities are scaled between. As there, they are taken on every `step`-th
+ * voxel in the order of a (X,Y,Z) array with z fastest, so that at most about `maxSamples` are
+ * sorted, and interpolated linearly in float32 as torch.quantile does. `vol` is x fastest.
+ */
+export function unitRange(vol, dims, percentiles = [0.5, 99.5], maxSamples = 2e6) {
+  const [nx, ny, nz] = dims, n = nx * ny * nz, step = Math.max(1, Math.floor(n / maxSamples));
+  const sample = new Float32Array(Math.ceil(n / step));
+  let m = 0;
+  for (let t = 0; t < n; t += step) {
+    const k = t % nz, r = (t - k) / nz, j = r % ny, i = (r - j) / ny;
+    const v = vol[i + nx * (j + ny * k)];
+    if (Number.isFinite(v)) sample[m++] = v;
+  }
+  if (!m) return { lo: 0, hi: 1 };
+  const s = sample.subarray(0, m).sort();
+  const quantile = (p) => {
+    const rank = Math.fround(Math.fround(p / 100) * (m - 1)), below = Math.floor(rank), w = Math.fround(rank - below);
+    const a = s[below], b = s[Math.min(below + 1, m - 1)], d = Math.fround(b - a);
+    return w < 0.5 ? Math.fround(a + Math.fround(w * d)) : Math.fround(b - Math.fround(d * Math.fround(1 - w)));
+  };
+  const lo = quantile(percentiles[0]);
+  let hi = quantile(percentiles[1]);
+  if (!(hi > lo)) hi = lo + 1;
+  release(sample);
+  return { lo, hi };
+}
+
+/** to_unit, second half: the volume as float32 in [0, 1] between `lo` and `hi` (NaN counts as `lo`). */
+export function toUnit(vol, lo, hi) {
+  const out = new Float32Array(vol.length), d = Math.fround(hi - lo);
+  for (let i = 0; i < vol.length; i++) {
+    const v = vol[i], u = v !== v ? 0 : Math.fround(Math.fround(v - lo) / d);
+    out[i] = u < 0 ? 0 : u > 1 ? 1 : u;
+  }
+  return out;
+}
+
+/**
+ * Normalise, and centre in air of at least `minSize`, rounded up to the network stride.
+ * CT: `vol3` is in Hounsfield units, clipped here. MR (meta.modality 'mr'): `vol3` is the unit
+ * intensity of toUnit, already within [0, 1], and the padding is meta.air.
+ */
 export function buildInput(vol3, shape, meta) {
   const [sx, sy, sz] = shape;
   const full = shape.map((s, a) => { const f = Math.max(s, meta.min_size[a]); return f + ((meta.stride - (f % meta.stride)) % meta.stride); });
   const lo = full.map((f, a) => Math.floor((f - shape[a]) / 2));
-  const air = Math.fround((meta.hu_min - meta.hu_mean) / meta.hu_std);
+  const mr = meta.modality === 'mr';
+  const air = mr ? Math.fround(meta.air) : Math.fround((meta.hu_min - meta.hu_mean) / meta.hu_std);
+  const vmin = mr ? -Infinity : meta.hu_min, vmax = mr ? Infinity : meta.hu_max;
   const [X, Y, Z] = full;
   const x = new Float32Array(X * Y * Z).fill(air);
-  const mean = Math.fround(meta.hu_mean), std = Math.fround(meta.hu_std);
+  const mean = Math.fround(mr ? meta.unit_mean : meta.hu_mean), std = Math.fround(mr ? meta.unit_std : meta.hu_std);
   for (let k = 0; k < sz; k++) {
     for (let j = 0; j < sy; j++) {
       const src = (k * sy + j) * sx;
       for (let i = 0; i < sx; i++) {
         let v = vol3[src + i];
-        v = v < meta.hu_min ? meta.hu_min : v > meta.hu_max ? meta.hu_max : v;
+        v = v < vmin ? vmin : v > vmax ? vmax : v;
         x[((i + lo[0]) * Y + j + lo[1]) * Z + k + lo[2]] = Math.fround(Math.fround(v - mean) / std);
       }
     }

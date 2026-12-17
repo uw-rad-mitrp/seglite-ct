@@ -12,6 +12,8 @@ clinical use.
 
 ## What it does
 
+- With "MR" chosen as the scan type, runs SegLite-MR instead: the 50 structures of the `total_mr`
+  task in an MR volume (NIfTI or a DICOM MR series), with volumes but no intensity statistics.
 - Reads one NIfTI file or one DICOM CT series (classic or enhanced; uncompressed, RLE, JPEG,
   JPEG Lossless, JPEG-LS, JPEG 2000, HTJ2K).
 - Runs the network with ONNX Runtime Web on WebAssembly (threads and SIMD) or WebGPU.
