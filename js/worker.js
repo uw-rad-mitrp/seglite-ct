@@ -10,11 +10,7 @@ import { makeColors } from './viewer.js';
 import * as G from './geometry.js';
 import * as P from './pipeline.js';
 
-// The page starts this worker with ?model=mr for SegLite-MR (model_mr/); otherwise SegLite-CT (model/).
-// Everything that differs between the two follows meta.modality ('ct' when the file does not say).
-const MR = new URL(self.location.href).searchParams.get('model') === 'mr';
-const MODEL_URL = new URL(MR ? '../model_mr/' : '../model/', import.meta.url);
-const PRODUCT = MR ? 'SegLite-MR' : 'SegLite-CT', KIND = MR ? 'MR' : 'CT';
+const MODEL_URL = new URL('../model/', import.meta.url);
 // Largest padded 3 mm grid accepted (voxels). Set from measured memory use: see DEVELOPMENT.md.
 const MAX_VOXELS = 9e6;
 
@@ -98,8 +94,6 @@ async function loadMeta() {
   const r = await fetch(new URL('meta.json', MODEL_URL));
   if (!r.ok) throw new Error(`Could not load the model description (HTTP ${r.status}).`);
   meta = await r.json();
-  meta.modality ||= 'ct';
-  if ((meta.modality === 'mr') !== MR) throw new Error(`The model in ${MR ? 'model_mr' : 'model'}/ is not a ${KIND} model.`);
   return meta;
 }
 
@@ -210,43 +204,30 @@ function describe(src, kind, name, extra = {}) {
   mark('reorient');
   // The network is given the bounding box of the body only (as the Python pipeline; null: the whole
   // volume), so the grid sizes below are those of the box.
-  // MR has no body box: its values have no unit to find the body by, and the network was trained
-  // on whole volumes. Instead the two percentiles its intensities are scaled between are found here.
-  const box = MR ? null : G.bodyBox(data, cdims, spacing);
-  const range = MR ? P.unitRange(data, cdims, meta.percentiles) : null;
+  const box = G.bodyBox(data, cdims, spacing);
   mark('body-box');
   const shape = G.targetShape(box ? box.dims : cdims, spacing, meta.spacing);
   const full = shape.map((s, a) => { const f = Math.max(s, meta.min_size[a]); return f + ((meta.stride - (f % meta.stride)) % meta.stride); });
   const warnings = [...(extra.warnings || [])];
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < data.length; i += 7) { const v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
-  if (MR) {
-    if (!(hi > lo)) warnings.push('Every value in this volume is the same. The result will be meaningless.');
-    else if (lo < -200 && hi > 200 && range.lo <= -900) warnings.push(`The values range from ${Math.round(lo)} to ${Math.round(hi)}, which looks like CT in Hounsfield units, not MR. Choose "CT" above for a CT scan.`);
-  } else if (!(lo < -200 && hi > 200)) warnings.push(`The values range from ${Math.round(lo)} to ${Math.round(hi)}, which does not look like CT in Hounsfield units. The result may be meaningless.`);
+  if (!(lo < -200 && hi > 200)) warnings.push(`The values range from ${Math.round(lo)} to ${Math.round(hi)}, which does not look like CT in Hounsfield units. The result may be meaningless.`);
   if (spacing.some((s) => s > 6)) warnings.push(`The voxel spacing is coarse (${spacing.map((s) => s.toFixed(1)).join(' x ')} mm); expect a poor result.`);
-  vol = { data, cdims, box, range, spacing, ornt, srcDims: src.dims, affine: src.affine, header: src.header || null, name, kind, shape, full, dicom: src.dicom || null };
+  vol = { data, cdims, box, spacing, ornt, srcDims: src.dims, affine: src.affine, header: src.header || null, name, kind, shape, full, dicom: src.dicom || null };
   const voxels = full[0] * full[1] * full[2];
   const tooLarge = voxels > MAX_VOXELS;
   if (tooLarge) warnings.push(`This scan is too large for the browser: ${(voxels / 1e6).toFixed(1)} million voxels at ${meta.spacing} mm (limit ${(MAX_VOXELS / 1e6).toFixed(0)} million). Crop it, or use the Python tool, which tiles very large volumes.`);
   // the picture for the viewer; the benchmark page shows none
-  // `display` (MR): preview value * slope + inter is the scan's value, and lo..hi the percentile range
-  let preview = null, display = null;
-  if (MR) display = { lo: range.lo, hi: range.hi, slope: 1, inter: 0 };
+  let preview = null;
   if (BENCH) { /* none */ } else if (data instanceof Int16Array) preview = data.slice();
-  else if (MR) {
-    // MR stored as real numbers may span less than one unit, so the picture is the percentile range in 10,000 steps
-    display.slope = (range.hi - range.lo) / 10000; display.inter = range.lo;
-    preview = new Int16Array(data.length);
-    for (let i = 0; i < data.length; i++) { const v = Math.round((data[i] - display.inter) / display.slope); preview[i] = v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
-  } else {
+  else {
     preview = new Int16Array(data.length);
     for (let i = 0; i < data.length; i++) { const v = Math.round(data[i]); preview[i] = v < -32768 ? -32768 : v > 32767 ? 32767 : v; }
   }
   mark('preview');
   post({
     type: 'loaded', preview, tooLarge, marks: marks.splice(0),
-    info: { name, kind, modality: meta.modality, display, dims: cdims, box, spacing, srcDims: src.dims, orientation: ornt.codes, shape, warnings, notes: extra.notes || [],
+    info: { name, kind, dims: cdims, box, spacing, srcDims: src.dims, orientation: ornt.codes, shape, warnings, notes: extra.notes || [],
             // null: not DICOM; '': DICOM exports possible; otherwise why they are not
             dicomExport: vol.dicom ? vol.dicom.problem || '' : null },
   }, preview ? [preview.buffer] : []);
@@ -256,7 +237,7 @@ async function load(files) {
   await loadMeta();
   vol = null; scan = null; last = null;
   const nii = files.filter((f) => /\.nii(\.gz)?$/i.test(f.name));
-  if (nii.length > 1) throw new Error(`${nii.length} NIfTI files were given. Please provide one NIfTI file (one ${KIND} volume) at a time.`);
+  if (nii.length > 1) throw new Error(`${nii.length} NIfTI files were given. Please provide one NIfTI file (one CT volume) at a time.`);
   let asNifti = nii[0] || null, first = null;
   if (!asNifti && files.length === 1) {
     first = await read(files[0]);
@@ -282,12 +263,12 @@ async function load(files) {
     return;
   }
   post({ type: 'progress', text: `Reading ${files.length} file header(s)`, value: 0 });
-  const res = await scanDicomFiles(files, read, (f) => post({ type: 'progress', text: `Reading ${files.length} file header(s)`, value: 0.5 * f }), KIND);
+  const res = await scanDicomFiles(files, read, (f) => post({ type: 'progress', text: `Reading ${files.length} file header(s)`, value: 0.5 * f }));
   const usable = res.series.filter((s) => !s.problem);
   if (!res.series.length) {
     throw new Error(res.notDicom === files.length
-      ? 'None of the selected files is a DICOM or NIfTI file. Provide one .nii / .nii.gz file, or the folder (or all files) of one DICOM ' + KIND + ' series.'
-      : `No ${KIND} image series was found. ${res.skipped.join('; ')}`);
+      ? 'None of the selected files is a DICOM or NIfTI file. Provide one .nii / .nii.gz file, or the folder (or all files) of one DICOM CT series.'
+      : `No CT image series was found. ${res.skipped.join('; ')}`);
   }
   if (!usable.length) {
     const s = res.series.sort((a, b) => b.count - a.count)[0];
@@ -329,10 +310,7 @@ async function segment({ mode, backend, cleanup, memory }) {
 
   // what the network works on: the body box where there is one, else the whole canonical grid
   const ndims = vol.box ? vol.box.dims : vol.cdims;
-  // MR: the intensities are scaled to [0, 1] on the scan's own grid first, as seglite_mr/infer.py does
-  const unit = MR ? P.toUnit(vol.data, vol.range.lo, vol.range.hi) : null;
-  const v3 = G.resampleImage(unit || vol.data, vol.cdims, vol.shape, stage('Resampling to 3 mm', 0.03, 0.08), vol.box);
-  P.release(unit);
+  const v3 = G.resampleImage(vol.data, vol.cdims, vol.shape, stage('Resampling to 3 mm', 0.03, 0.08), vol.box);
   const { x, full, lo } = P.buildInput(v3, vol.shape, meta);
   P.release(v3);
   // The benchmark runs each scan once and reports no intensities, so it lets go of the scan here.
@@ -409,16 +387,15 @@ async function segment({ mode, backend, cleanup, memory }) {
 
   post({ type: 'progress', text: 'Preparing the result', value: 0.97 });
   const mm3 = G.voxelVolume(vol.affine);
-  // MR values have no unit and differ from scan to scan, so no intensity statistics are reported for MR
-  const stats = P.labelStats(seg, vol.cdims, MR ? null : vol.data).map((s) => ({ ...s, name: meta.labels[s.id] || `label_${s.id}`, mL: s.voxels * mm3 / 1000 }));
+  const stats = P.labelStats(seg, vol.cdims, vol.data).map((s) => ({ ...s, name: meta.labels[s.id] || `label_${s.id}`, mL: s.voxels * mm3 / 1000 }));
   const native = G.reorient(seg, vol.srcDims, vol.ornt, false);
-  const nii = await gzip(writeLabelNifti(native, vol.srcDims, vol.affine, vol.header, PRODUCT));
+  const nii = await gzip(writeLabelNifti(native, vol.srcDims, vol.affine, vol.header));
   // in canonical orientation `native` is `seg` itself, whose buffer is handed to the page below
   last = { native: native === seg ? seg.slice() : native };
   t.finish = performance.now() - t0;
   mark('finish');
   post({
-    type: 'result', labels: seg, stats, names: meta.labels, modality: meta.modality, nifti: new Blob([nii], { type: 'application/gzip' }),
+    type: 'result', labels: seg, stats, names: meta.labels, nifti: new Blob([nii], { type: 'application/gzip' }),
     run: { backend: ep, note, mode: mode === 'nearest' ? 'nearest' : 'refined', refined, timings: t, profile: prof, cleanup: clean, memory: low ? 'low' : 'fast', trunk: low ? res.trunk : 'whole', moved, spacing: meta.spacing,
            threads: ep === 'wasm' ? ort.env.wasm.numThreads : null, grid: vol.shape, padded: full, dims: vol.srcDims, box: vol.box,
            wasmHeapBytes: wasmHeapBytes(), marks: marks.splice(0),
@@ -436,7 +413,7 @@ async function exportDicom({ format }) {
   const o = {
     names: meta.labels, colors: makeColors(),
     software: `${meta.source}${meta.iteration >= 0 ? ' it' + meta.iteration : ''}`.slice(0, 64),
-    description: `${PRODUCT} segmentation (research use only)`, product: PRODUCT,
+    description: 'SegLite-CT segmentation (research use only)',
     progress: (f) => post({ type: 'progress', text: `Building the ${what}`, value: f }),
   };
   const { blob, ...info } = (format === 'seg' ? buildSegmentation : buildStructureSet)(vol.dicom, last.native, o);
@@ -487,7 +464,7 @@ async function check({ ref }) {
 // Full text goes to the console; the page gets it without the runtime's build-machine paths.
 function gpuError(e) {
   const m = String((e && e.message) || e);
-  console.warn('[SegLite] WebGPU error:', m);
+  console.warn('[SegLite-CT] WebGPU error:', m);
   if (/Failed to compile the shader/i.test(m)) return "this browser's WebGPU could not compile the 3D convolution shader";
   const core = /\[ONNXRuntimeError\][^\n]*/.exec(m);
   return (core ? core[0] : m).replace(/\/\S*\/onnxruntime\/core\//g, '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -538,7 +515,7 @@ self.onmessage = (ev) => {
       await step(k ? `preparing ${name}.onnx` : `starting the runtime (${threads}) and preparing ${name}.onnx`, () => getSession('wasm', name));
     }
     const lcc = (meta.postprocess && meta.classifier && meta.postprocess.largest_component) || [];
-    const ready = { type: 'ready', modality: meta.modality, structures: Object.keys(meta.labels).length, cleanup: lcc.map((c) => meta.labels[c] || `label_${c}`), spacing: meta.spacing, threads: ort.env.wasm.numThreads, isolated: !!self.crossOriginIsolated, webgpu: !!navigator.gpu };
+    const ready = { type: 'ready', cleanup: lcc.map((c) => meta.labels[c] || `label_${c}`), spacing: meta.spacing, threads: ort.env.wasm.numThreads, isolated: !!self.crossOriginIsolated, webgpu: !!navigator.gpu };
     if (BENCH) {
       ready.bench = {
         model: { source: meta.source, iteration: meta.iteration, spacing: meta.spacing, maxVoxels: MAX_VOXELS,

@@ -8,15 +8,6 @@ export const WINDOWS = {
   wide: { label: 'Full range', center: 240, width: 2500 },
 };
 
-/**
- * Windows for MR, whose values have no unit: fractions of the range between the two percentiles
- * the intensities are scaled between (`lo`, `hi`, in the units of the picture given to the viewer).
- */
-export function mrWindows(lo, hi) {
-  const w = hi - lo, win = (label, a, b) => ({ label, center: lo + w * (a + b) / 2, width: w * (b - a) });
-  return { std: win('Standard', 0, 1), bright: win('Brighter', 0, 0.5), dark: win('Darker', 0, 1.6) };
-}
-
 /** 256 x 3 colour table; distinct hues with three lightness levels. Index 0 is unused. */
 export function makeColors() {
   const lut = new Uint8ClampedArray(256 * 3);
@@ -36,7 +27,6 @@ export class Viewer {
   /** views: { axial: { canvas, slider, output }, coronal: ..., sagittal: ... } */
   constructor(views, onHover = () => {}) {
     this.colors = makeColors();
-    this.windows = WINDOWS;
     this.window = WINDOWS.soft;
     this.opacity = 0.5;
     this.overlay = true;
@@ -68,9 +58,7 @@ export class Viewer {
   }
 
   setLabels(labels) { this.labels = labels; this.draw(); }
-  /** Replace the table of windows (see WINDOWS, mrWindows); the first one becomes current. */
-  setWindows(table) { this.windows = table; this.window = Object.values(table)[0]; this.draw(); }
-  setWindow(key) { this.window = this.windows[key] || Object.values(this.windows)[0]; this.draw(); }
+  setWindow(key) { this.window = WINDOWS[key] || WINDOWS.soft; this.draw(); }
   setOpacity(v) { this.opacity = v; this.draw(); }
   setOverlay(on) { this.overlay = on; this.draw(); }
   setHighlight(id) { this.highlight = id; this.draw(); }

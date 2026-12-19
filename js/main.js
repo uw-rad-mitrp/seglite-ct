@@ -1,5 +1,5 @@
 // Page logic: file selection, talking to the worker, viewer, table and downloads.
-import { Viewer, WINDOWS, mrWindows } from './viewer.js';
+import { Viewer, WINDOWS } from './viewer.js';
 import { gpuWatch, stallError } from './gpuwatch.js';
 import { startWatch, startError } from './startwatch.js';
 
@@ -20,15 +20,7 @@ const ui = {
 };
 
 const state = { ready: false, busy: false, running: false, loaded: null, result: null, names: {}, tooLarge: false,
-                files: null, uid: null, restoring: false, autoMemory: 'fast', attempt: null, retry: null, noGpu: null,
-                modality: 'ct', display: null };
-// What differs on the page between the two models. The worker is started for one of them
-// (?model=mr) and replaced when the other is chosen.
-const MODALITIES = {
-  ct: { kind: 'CT', product: 'SegLite-CT', suffix: 'seglite-ct' },
-  mr: { kind: 'MR', product: 'SegLite-MR', suffix: 'seglite-mr' },
-};
-const mod = () => MODALITIES[state.modality];
+                files: null, uid: null, restoring: false, autoMemory: 'fast', attempt: null, retry: null, noGpu: null };
 // "Memory use": 'auto' is fast, and low memory once a run has failed in fast (for the rest of the
 // session: a device that ran out once will again); 'fast' and 'low' are that mode, with no fallback.
 const memoryNow = () => ($('memory').value === 'auto' ? state.autoMemory : $('memory').value);
@@ -45,16 +37,10 @@ const viewer = new Viewer({
   coronal: { canvas: $('cv-coronal'), slider: $('sl-coronal'), output: $('out-coronal') },
   sagittal: { canvas: $('cv-sagittal'), slider: $('sl-sagittal'), output: $('out-sagittal') },
 }, (h) => {
-  const d = state.display;   // MR: the picture's value * slope + inter is the scan's value, which has no unit
-  const value = !h ? '' : d ? `intensity ${Number((h.hu * d.slope + d.inter).toPrecision(4))}` : `${h.hu} HU`;
-  ui.hover.textContent = h ? `${value}${h.label ? ' · ' + pretty(state.names[h.label] || 'label ' + h.label) : ''}` : '';
+  ui.hover.textContent = h ? `${h.hu} HU${h.label ? ' · ' + pretty(state.names[h.label] || 'label ' + h.label) : ''}` : '';
 });
 
-function setWindows(table) {
-  $('window').replaceChildren(...Object.entries(table).map(([key, w]) => el('option', { value: key, textContent: w.label })));
-  viewer.setWindows(table);
-}
-setWindows(WINDOWS);
+for (const [key, w] of Object.entries(WINDOWS)) $('window').append(el('option', { value: key, textContent: w.label }));
 $('window').addEventListener('change', (e) => viewer.setWindow(e.target.value));
 $('overlay').addEventListener('change', (e) => viewer.setOverlay(e.target.checked));
 $('opacity').addEventListener('input', (e) => viewer.setOpacity(Number(e.target.value)));
@@ -92,7 +78,7 @@ function showError(message) {
 }
 function refresh() {
   ui.run.disabled = !state.ready || state.busy || !state.loaded || state.tooLarge;
-  for (const id of ['modality', 'btn-file', 'btn-folder', 'btn-files', 'mode', 'backend', 'memory', 'cleanup', 'dl-seg', 'dl-rtstruct']) $(id).disabled = state.busy;
+  for (const id of ['btn-file', 'btn-folder', 'btn-files', 'mode', 'backend', 'memory', 'cleanup', 'dl-seg', 'dl-rtstruct']) $(id).disabled = state.busy;
   ui.drop.setAttribute('aria-busy', String(state.busy));
 }
 
@@ -122,7 +108,6 @@ function startWorker() {
   });
   const url = new URL('./worker.js', import.meta.url);
   url.searchParams.set('memory', memoryNow());
-  if (state.modality === 'mr') url.searchParams.set('model', 'mr');
   if (state.noGpu) url.searchParams.set('nogpu', state.noGpu);
   worker = new Worker(url, { type: 'module' });
   worker.onmessage = (ev) => { mine.seen(ev.data); if (ev.data.type === 'ready' || ev.data.type === 'error') mine.stop(); watch.seen(ev.data); handlers[ev.data.type]?.(ev.data); };
@@ -170,10 +155,8 @@ const handlers = {
                    msg.webgpu ? 'WebGPU available' : 'WebGPU not available'];
     ui.env.textContent = `This browser: ${parts.join('; ')}.`;
     if (!msg.webgpu) ui.backend.querySelector('[value=webgpu]').disabled = true;
-    $('cleanup-wrap').hidden = !msg.cleanup.length;
-    $('cleanup-hint').hidden = true;
-    if (!msg.cleanup.length) $('cleanup').checked = false;
     if (msg.cleanup.length) {
+      $('cleanup-wrap').hidden = false;
       const hint = $('cleanup-hint');
       hint.textContent = `"Remove stray islands" keeps only the largest connected piece of ${msg.cleanup.length} structure${msg.cleanup.length > 1 ? 's' : ''} (${msg.cleanup.map(pretty).join(', ')}) and relabels the rest. It is off by default, as in the Python tool, where it changed the average validation score very little.`;
       hint.hidden = false;
@@ -250,8 +233,6 @@ const handlers = {
       ui.run.focus();
       return;
     }
-    state.display = i.display || null;
-    setWindows(i.display ? mrWindows((i.display.lo - i.display.inter) / i.display.slope, (i.display.hi - i.display.inter) / i.display.slope) : WINDOWS);
     viewer.setVolume(msg.preview, i.dims, i.spacing);
     setStatus(msg.tooLarge ? 'This scan cannot be segmented here.' : 'Scan loaded. Ready to segment.');
     refresh();
@@ -302,7 +283,7 @@ function showDicomExports(available) {
 handlers.exported = (msg) => {
   state.busy = false;
   const i = msg.info, mb = (msg.blob.size / 1e6).toFixed(1);
-  download(msg.blob, `${baseName()}_${mod().suffix}_${msg.format}.dcm`);
+  download(msg.blob, `${baseName()}_seglite-ct_${msg.format}.dcm`);
   setStatus(msg.format === 'seg' ? `DICOM Segmentation written: ${i.segments} structures in ${i.frames} frames, ${mb} MB.`
     : `RT Structure Set written: ${i.rois} structures as ${i.contours} contours, ${mb} MB.`);
   refresh();
@@ -441,7 +422,6 @@ for (const btn of document.querySelectorAll('#table button.sort')) {
   });
 }
 function renderTable() {
-  const hu = state.modality !== 'mr';      // MR: no intensity statistics (the values have no unit)
   const q = ui.filter.value.trim().toLowerCase();
   const rows = state.result.stats.filter((s) => !q || pretty(s.name).toLowerCase().includes(q) || String(s.id) === q);
   const { key, dir } = sort;
@@ -459,9 +439,10 @@ function renderTable() {
     });
     return el('tr', {}, el('th', { scope: 'row' }, btn), el('td', { className: 'num', textContent: s.id }),
       el('td', { className: 'num', textContent: s.mL.toFixed(s.mL < 10 ? 2 : 1) }),
-      ...(hu ? [el('td', { className: 'num', textContent: s.mean.toFixed(1) }), el('td', { className: 'num', textContent: s.sd.toFixed(1) })] : []));
+      el('td', { className: 'num', textContent: s.mean.toFixed(1) }),
+      el('td', { className: 'num', textContent: s.sd.toFixed(1) }));
   }));
-  if (!rows.length) ui.tbody.append(el('tr', {}, el('td', { colSpan: hu ? 5 : 3, textContent: 'No structure matches the filter.' })));
+  if (!rows.length) ui.tbody.append(el('tr', {}, el('td', { colSpan: 5, textContent: 'No structure matches the filter.' })));
 }
 ui.filter.addEventListener('input', () => state.result && renderTable());
 ui.clear.addEventListener('click', () => {
@@ -482,47 +463,16 @@ function download(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-$('dl-nifti').addEventListener('click', () => state.result && download(state.result.nifti, `${baseName()}_${mod().suffix}.nii.gz`));
+$('dl-nifti').addEventListener('click', () => state.result && download(state.result.nifti, `${baseName()}_seglite-ct.nii.gz`));
 $('dl-csv').addEventListener('click', () => {
   if (!state.result) return;
   const found = new Map(state.result.stats.map((s) => [s.id, s]));
-  // MR: no mean_HU / sd_HU columns
-  const hu = state.modality !== 'mr';
-  const lines = [`label_id,structure,volume_mL,voxels${hu ? ',mean_HU,sd_HU' : ''}`];
+  const lines = ['label_id,structure,volume_mL,voxels,mean_HU,sd_HU'];
   for (const [id, name] of Object.entries(state.names)) {
     const s = found.get(Number(id));
-    lines.push(`${id},${name},${s ? s.mL.toFixed(3) : '0.000'},${s ? s.voxels : 0}` + (hu ? `,${s ? s.mean.toFixed(2) : ''},${s ? s.sd.toFixed(2) : ''}` : ''));
+    lines.push(`${id},${name},${s ? s.mL.toFixed(3) : '0.000'},${s ? s.voxels : 0},${s ? s.mean.toFixed(2) : ''},${s ? s.sd.toFixed(2) : ''}`);
   }
   download(new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv' }), `${baseName()}_volumes.csv`);
-});
-
-// ---------------------------------------------------------------------------------- CT or MR
-// Texts and table columns that depend on the model, then (on a change) a new processing thread
-// with the other model. The scan has to be chosen again: what counts as a usable series differs.
-function showModality() {
-  const m = mod(), mr = state.modality === 'mr';
-  $('h-input').textContent = `1. Choose ${mr ? "an" : "a"} ${m.kind} scan`;
-  $('drop-kind').textContent = m.kind;
-  $('modality-hint').textContent = mr
-    ? 'SegLite-MR labels the 50 structures of TotalSegmentator\'s total_mr task. MR intensities have no unit, so each scan is scaled between its own 0.5th and 99.5th percentiles, and the table gives volumes only.'
-    : 'SegLite-CT labels the 117 structures of TotalSegmentator\'s total task in CT given in Hounsfield units.';
-  for (const th of document.querySelectorAll('#table th.hu')) th.hidden = mr;
-  $('table-caption').textContent = 'Structures found. Select a structure to jump to it, or a column heading to sort by it. Volumes are voxel counts on the scan\'s own grid'
-    + (mr ? '.' : '; mean and standard deviation are of the scan\'s values inside each structure.');
-  if (mr && (sort.key === 'mean' || sort.key === 'sd')) document.querySelector('#table button.sort[data-sort=id]').click();
-}
-$('modality').addEventListener('change', (e) => {
-  if (state.busy || state.running) { e.target.value = state.modality; return; }
-  state.modality = e.target.value === 'mr' ? 'mr' : 'ct';
-  resetForNewScan();
-  state.files = null; state.uid = null; state.display = null; state.ready = false; state.restoring = false;
-  showModality();
-  if (!worker) return;                 // the page could not start (see below)
-  watch.clear();
-  worker.terminate();
-  setStatus('Loading the model…');
-  refresh();
-  startWorker();
 });
 
 // ---------------------------------------------------------------------------------- start
@@ -539,10 +489,6 @@ if (!window.isSecureContext) {
   setStatus('Unavailable.');
 } else {
   setStatus('Loading the model…');
-  // ?modality=mr starts with the MR model; otherwise CT
-  state.modality = new URLSearchParams(location.search).get('modality') === 'mr' ? 'mr' : 'ct';
-  $('modality').value = state.modality;
-  showModality();
   // ?memory=fast|low chooses a mode outright; otherwise automatic, on every device
   const asked = new URLSearchParams(location.search).get('memory');
   $('memory').value = asked === 'fast' || asked === 'low' ? asked : 'auto';

@@ -1,19 +1,19 @@
-<p align="center"><img src="img/logo.webp" alt="SegLite" width="400"></p>
+<p align="center"><img src="img/logo.webp" alt="SegLite-CT" width="520"></p>
 
-# SegLite
+# SegLite-CT
 
-Resource-efficient whole-body segmentation. SegLite-CT labels the 117 anatomical structures of
-TotalSegmentator's `total` task in CT with one compact dilated-convolution network (4.2 million
-parameters, 8 MB) that processes the whole examination in one pass. It runs on a GPU in under a
-second, on a processor without a GPU in a few seconds, and in a web page on a laptop or a telephone.
-SegLite-MR is the same kind of network for MR: it labels the 50 structures of the `total_mr` task
-and, in this repository, runs in the web page only.
+Resource-efficient whole-body CT segmentation. SegLite-CT labels the 117 anatomical structures of
+TotalSegmentator's `total` task with one compact dilated-convolution network (4.2 million parameters,
+8 MB) that processes the whole examination in one pass. It runs on a GPU in under a second, on a
+processor without a GPU in a few seconds, and in a web page on a laptop or a telephone.
+
+For MR, see [SegLite-MR](https://github.com/uw-rad-mitrp/seglite-mr), which has its own site.
 
 **Research use only. Not a medical device.** Not for diagnosis, treatment decisions or any other
 clinical use.
 
-This repository holds the website (try it at <https://uw-rad-mitrp.github.io/seglite/>), the SegLite-CT
-Python package with its trained weights, and the per-examination results on the public test partition.
+This repository holds the website (try it at <https://uw-rad-mitrp.github.io/seglite-ct/>), the Python
+package with its trained weights, and the per-examination results on the public test partition.
 
 ## Results
 
@@ -34,7 +34,7 @@ accuracy matters. The per-examination numbers behind the table are in [results/]
 ## Python package
 
 ```bash
-pip install git+https://github.com/uw-rad-mitrp/seglite.git
+pip install git+https://github.com/uw-rad-mitrp/seglite-ct.git
 ```
 
 or, from a clone, `pip install -e .`. The weights are in `weights/` (clone the repository to get them).
@@ -113,13 +113,12 @@ TotalSegmentator on examinations without manual labels), `export_onnx.py` (the b
 
 ## In the browser
 
-The website runs the 3 mm networks (SegLite-CT and SegLite-MR) entirely in a web page. The scan is read and processed on the user's own device: **nothing is
+
+The website runs the 3 mm network entirely in a web page. The scan is read and processed on the user's own device: **nothing is
 uploaded**.
 
 ### What it does
 
-- With "MR" chosen as the scan type, runs SegLite-MR instead: the 50 structures of the `total_mr`
-  task in an MR volume (NIfTI or a DICOM MR series), with volumes but no intensity statistics.
 - Reads one NIfTI file or one DICOM CT series (classic or enhanced; uncompressed, RLE, JPEG,
   JPEG Lossless, JPEG-LS, JPEG 2000, HTJ2K).
 - Runs the network with ONNX Runtime Web on WebAssembly (threads and SIMD) or WebGPU.
@@ -163,9 +162,7 @@ headers for that, and on hosts that cannot (GitHub Pages) a small service worker
 Built on [ONNX Runtime Web](https://onnxruntime.ai/) (MIT). Compressed DICOM is decoded with CharLS,
 OpenJPEG and OpenJPH through the Cornerstone codecs (MIT/BSD). Label definitions and the benchmark
 examinations come from the TotalSegmentator CT dataset (Wasserthal et al., Radiology: Artificial
-Intelligence 2023; dataset CC BY 4.0, doi:10.5281/zenodo.10047292). SegLite-MR was trained and evaluated on the
-TotalSegmentator MRI dataset v3.0.0 (Akinci D'Antonoli et al., arXiv:2405.19492; dataset CC BY 4.0,
-doi:10.5281/zenodo.22688334). SegLite is an independent
+Intelligence 2023; dataset CC BY 4.0, doi:10.5281/zenodo.10047292). SegLite-CT is an independent
 project and is not affiliated with TotalSegmentator.
 
 ## License

@@ -1,7 +1,7 @@
 {
- "name": "SegLite",
- "short_name": "SegLite",
- "description": "CT and MR segmentation that runs entirely in the browser. Research use only.",
+ "name": "SegLite-CT",
+ "short_name": "SegLite-CT",
+ "description": "Whole-body CT segmentation that runs entirely in the browser. Research use only.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

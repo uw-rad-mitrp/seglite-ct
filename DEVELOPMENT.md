@@ -1,134 +1,21 @@
-# SegLite in the browser: development notes
+# SegLite-CT in the browser: development notes
 
 The short description is in [README.md](README.md). This file is the dated record of how the site
 works and what was checked.
 
-## One site for both models: SegLite (2026-12-18)
+## CT here, MR in its own repository (2026-12-18)
 
-With two models in it the site is named **SegLite**; the models keep their names, SegLite-CT and
-SegLite-MR (as do the Python packages `seglite_ct` and `seglite_mr`). Older notes below that call
-the site SegLite-CT predate this.
+For one day this site also carried SegLite-MR behind a "Scan type" selector, and the repository was
+renamed to `seglite`. Both were undone: one page for two models read as muddled, and the rename broke
+the `/seglite-ct/` address (GitHub Pages does not redirect). This repository is `seglite-ct` again and
+its site is CT only, with the files as they were before MR was added (commit `9203127`). The single
+change is the navigation at the top of `index.html` and `bench.html`: "CT" (this site), "MR" (a link
+to <https://uw-rad-mitrp.github.io/seglite-mr/>) and "Benchmark".
 
-- Changed: page titles, the heading and introduction, the description and `og:` texts,
-  `manifest.webmanifest`, the logo's alternative text, the README, and the console prefix.
-- `img/logo.webp`, `img/logo-dark.webp` and `img/social.png` are the earlier artwork with the
-  "-CT" cut off (the social image re-centred); the mark and the icons are unchanged. They are a
-  stand-in until artwork for the new name is supplied.
-- Kept on purpose: what a result says made it. DICOM manufacturer, algorithm name and structure
-  set label are the model's name. For DICOM input the label map's NIfTI description is
-  `SegLite-CT (browser)` or, new, `SegLite-MR (browser)`; for NIfTI input the source header is
-  copied as before. CT label maps stay byte-identical. Download names keep
-  `seglite-ct` / `seglite-mr`. Also kept: the browser storage keys (`seglite-ct-run`,
-  `seglite-ct-isolate`, `seglite-ct-bench-v1`), the benchmark's file formats and names, and the
-  name of the local certificate authority made by `serve.py`, so nothing saved or installed
-  earlier stops working.
-- **The address (2026-12-18).** The repository was renamed from `uw-rad-mitrp/seglite-ct` to
-  `uw-rad-mitrp/seglite` and this work was published to `main`, so the site is at
-  `https://uw-rad-mitrp.github.io/seglite/`; `og:url`, `og:image` and the README point there. The
-  old Pages address `.../seglite-ct/` now answers 404 (GitHub Pages does not redirect after a
-  rename; git and github.com links to the old repository name do redirect). Checked on the live
-  site in headless Chromium: s0015 (MR, refined) gives the same bytes as the local run, with no
-  console messages and requests to the site's own origin only.
-- Checked in headless Chromium after the change: s0013 (CT, refined) gives the same bytes as
-  before, s0015 (MR, refined, NIfTI) the same labels as on 2026-12-17, and both pages load with the
-  cropped logo and no console errors. The MR description for DICOM input was not run again.
-
-## MR: SegLite-MR in the same page (2026-12-17)
-
-The page now carries a second model, SegLite-MR (50 structures of TotalSegmentator's `total_mr`
-task, same network design, `seglite_mr_3mm.pt` at iteration 6000). "Scan type" at the top of
-step 1 chooses CT (the default) or MR; `?modality=mr` in the address starts with MR. Everything
-below about CT still holds, and the CT path gives the same bytes as before (see the checks).
-
-How it is put together:
-
-- `model_mr/` is a copy of `models/seglite_mr_onnx/`, written by
-  `python scripts/export_onnx.py weights/seglite_mr_3mm.pt models/seglite_mr_onnx --mr`. Same
-  seven graphs and the same `meta.json` layout as `model/`, with `modality: "mr"`, `percentiles`,
-  `unit_mean`, `unit_std` and `air` in place of the `hu_*` keys, and an empty clean-up list.
-- The worker is started for one model (`worker.js?model=mr` reads `model_mr/`). Changing the scan
-  type ends the worker, starts one for the other model and clears the scan, which has to be
-  chosen again (what counts as a usable DICOM series differs). Only one model is in memory.
-- What differs follows `meta.modality` (absent in the CT file, read as `ct`), mirroring
-  `seglite_mr/infer.py` and `seglite_mr/preprocess.py`:
-  - **Intensities.** `pipeline.js::unitRange` finds the 0.5th and 99.5th percentiles of the scan
-    on its own grid as `to_unit` does: every k-th voxel with k = floor(N / 2,000,000), counted in
-    the order of an (X,Y,Z) array with z fastest (the page stores x fastest, so the indices are
-    converted), non-finite values left out, and the linear interpolation of `torch.quantile` in
-    float32. `toUnit` then makes a float32 copy scaled to [0, 1] (NaN counts as the lower
-    percentile); that copy is resampled to 3 mm and freed. `buildInput` applies
-    `(u - 0.25) / 0.25` and pads with `meta.air` (-1). The copy costs four bytes per voxel of
-    the scan for the length of the resampling.
-  - **No body box.** `bodyBox` is not called for MR; the network is given the whole volume.
-  - **No clean-up.** The list is empty, so "Remove stray islands" is hidden.
-  - **Warnings.** The "does not look like CT in Hounsfield units" warning is CT only. With MR
-    chosen, a volume whose values look like CT (minimum below -200, maximum above 200 and a
-    0.5th percentile of -900 or less) gets a note to choose CT instead.
-- **DICOM input.** `dicom.js` accepts Modality MR and the MR Image, Enhanced MR Image and Legacy
-  Converted Enhanced MR Image storage classes when the MR model is chosen, and refuses CT there
-  (and MR under CT, as before). RescaleSlope / RescaleIntercept are applied when present.
-- **Viewer.** MR has no fixed windows: "Standard" is the scan's percentile range, "Brighter" its
-  lower half, "Darker" 1.6 times it. The hover read-out says `intensity <value>`, not HU. A scan
-  stored as whole numbers within 16 bits is shown as it is; otherwise the picture is the
-  percentile range in 10,000 steps and the read-out converts back (4 significant digits).
-- **Table and CSV.** No mean / SD for MR (the values have no unit and are not comparable between
-  scans): the two columns are hidden and the CSV has `label_id,structure,volume_mL,voxels` only.
-  Downloads are named `..._seglite-mr...`.
-- **DICOM output.** Offered for MR DICOM input as for CT, with "SegLite-MR" as manufacturer,
-  algorithm name and structure set label. 46 of the 50 structures have a code in
-  TotalSegmentator's SNOMED table, already in `codes.js`. `lung_left` and `lung_right` were added
-  by hand (39607008 Lung, with the laterality modifier). `vertebrae` and `intervertebral_discs`
-  have no entry and are written with the existing fallback: a private `99TOTALSEG` code carrying
-  the name. The page says so under "About".
-
-**Credit for the MRI dataset (2026-12-18).** SegLite-MR was trained on the TotalSegmentator MRI
-dataset v3.0.0 (Wasserthal and Akinci D'Antonoli, University Hospital Basel;
-<https://doi.org/10.5281/zenodo.22688334>, all versions 10.5281/zenodo.11367004). Its Zenodo
-record, read on 2026-12-18, gives the licence as CC BY 4.0, states no further restriction, and
-asks that the paper be cited, linking <https://arxiv.org/abs/2405.19492>. The front page, its
-footer and the README carry that credit. The record lists no journal DOI, so the arXiv link is
-used; no MRI scan is distributed with the site.
-
-### MR checks (2026-12-17)
-
-Headless Chromium (Playwright build 1243), WebAssembly with 4 threads, 4-core Linux machine, page
-served by `serve.py`. Reference: `python -m seglite_mr.infer` on CPU in float32 (with `--nearest`
-for the nearest rows). Scans: `s0015` (256x256x140, 1.4 mm, abdomen; sampling step 4) and `s0027`
-(512x30x512, 0.45 x 6 x 0.45 mm, head; step 3) of the TotalSegmentator MRI dataset v3.0.0.
-Compared on the scan's own grid, from the label map the page downloads:
-
-| Scan, input, mode | Voxels differing | Min / mean Dice over structures present |
-|---|---|---|
-| s0015, NIfTI, refined | 908 of 9.18 M (0.0099%) | 0.9841 / 0.99904 (31 structures) |
-| s0015, NIfTI, nearest | 1,142 of 9.18 M (0.0124%) | 0.9739 / 0.99878 |
-| s0015, DICOM MR series (140 files, LPS), refined | 908 of 9.18 M | as NIfTI |
-| s0027, NIfTI, refined | 519 of 7.86 M (0.0066%) | 0.9953 / 0.99751 (3 structures) |
-| s0027, NIfTI, nearest | 631 of 7.86 M (0.0080%) | 0.9997 / 0.99991 |
-
-For comparison the CT path was validated at 0.005% to 0.009% of voxels (see Measurements). s0015
-is a little above that range; its lowest Dice is label 28 (left iliac vein), 62 voxels in the
-reference, where one voxel differs. How much of the difference comes from the ONNX graphs and
-how much from the JavaScript resampling was not separated for MR.
-
-- The percentiles from `unitRange` equal Python's exactly on both scans (0 and 542; 0 and 1498).
-- Low-memory mode gives the same bytes as fast mode (s0015 and s0027, refined).
-- **CT unchanged.** s0013 (refined, nearest, refined in low memory) run on the code before and
-  after this change: label maps and CSV files are byte-identical, and s0013 refined still differs
-  from the Python label map in 684 voxels. After switching CT to MR and back in one page, s0013
-  gives the same bytes again.
-- In one page: an MR DICOM series under CT is refused ("modality is MR, not CT"); after choosing
-  MR it loads and runs; a CT NIfTI under MR gets the "looks like CT" note; back under CT the HU
-  columns and "Remove stray islands" return. No console errors and no request to another origin.
-- The DICOM series was made from s0015 with pydicom (classic MR Image Storage, one file per
-  slice). The DICOM Segmentation from it reads back with pydicom: 31 segments, 1,903 frames, as
-  many voxels set as the label map has labelled, source class MR Image Storage, SCT codes for
-  spleen and left lung, private codes for the two structures named above. The RT Structure Set
-  has 31 ROIs and 2,731 contours.
-
-Not checked: real scanner MR DICOM (including enhanced multi-frame MR and series with rescale
-values), MR stored as real numbers (the scaled picture and read-out), WebGPU, any phone, tablet,
-Safari or Firefox, the DICOM outputs in a viewer or planning system, and the benchmark page,
-which still runs CT only.
+SegLite-MR's page is in <https://github.com/uw-rad-mitrp/seglite-mr>. Its code started as a copy of
+this site's and is kept MR only; a fix to the viewer, DICOM reading or writing has to be made in
+both. The two sites share the origin `uw-rad-mitrp.github.io`, so their browser storage keys must
+stay different (`seglite-ct-*` here, `seglite-mr-*` there).
 
 ## Branding, standards and static hosting (2026-11-24)
 
@@ -1152,8 +1039,7 @@ js/geometry.js  orientation, resampling
 js/nifti.js     NIfTI reader/writer   js/dicom.js     DICOM series reader
 js/codecs.js    pixel data decoders   js/dicomwrite.js  DICOM-SEG and RTSTRUCT writers
 js/codes.js     SNOMED CT codes
-model/          ONNX graphs + meta.json (SegLite-CT)
-model_mr/       the same for SegLite-MR
+model/          ONNX graphs + meta.json
 vendor/ort/     onnxruntime-web       vendor/codecs/  JPEG-LS, JPEG 2000, HTJ2K decoders
 bench.html  js/bench.js           benchmark mode
 testdata/bench10/                 standard benchmark set (scans, Python label maps, manifest.json)

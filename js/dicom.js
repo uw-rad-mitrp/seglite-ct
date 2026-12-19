@@ -1,5 +1,4 @@
 // DICOM reader for CT image series: classic single-frame CT and enhanced (multi-frame) CT.
-// MR image series (classic and enhanced) are read the same way when the MR model is chosen.
 // No dependencies apart from the pixel decoders in codecs.js.
 //
 // Transfer syntaxes read:
@@ -45,11 +44,6 @@ const CT_CLASSES = {
   '1.2.840.10008.5.1.4.1.1.2': 'CT Image',
   '1.2.840.10008.5.1.4.1.1.2.1': 'Enhanced CT Image',
   '1.2.840.10008.5.1.4.1.1.2.2': 'Legacy Converted Enhanced CT Image',
-};
-const MR_CLASSES = {
-  '1.2.840.10008.5.1.4.1.1.4': 'MR Image',
-  '1.2.840.10008.5.1.4.1.1.4.1': 'Enhanced MR Image',
-  '1.2.840.10008.5.1.4.1.1.4.4': 'Legacy Converted Enhanced MR Image',
 };
 const SOP_NAMES = {
   '1.2.840.10008.5.1.4.1.1.7': 'Secondary Capture',
@@ -331,11 +325,10 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Why a slice cannot be used, or null. */
-function imageProblem(d, want = 'CT') {
-  const classes = want === 'MR' ? MR_CLASSES : CT_CLASSES, other = want === 'MR' ? CT_CLASSES : MR_CLASSES;
-  if (d.modality && d.modality !== want) return `modality is ${d.modality}, not ${want}`;
-  if (d.sopClass && !classes[d.sopClass]) return `it is a ${SOP_NAMES[d.sopClass] || other[d.sopClass] || 'non-' + want + '-image object (SOP class ' + d.sopClass + ')'}, not a ${want} image`;
-  if (!d.modality && !d.sopClass) return `it does not say it is a ${want} image (no Modality / SOP class)`;
+function imageProblem(d) {
+  if (d.modality && d.modality !== 'CT') return `modality is ${d.modality}, not CT`;
+  if (d.sopClass && !CT_CLASSES[d.sopClass]) return `it is a ${SOP_NAMES[d.sopClass] || 'non-CT-image object (SOP class ' + d.sopClass + ')'}, not a CT image`;
+  if (!d.modality && !d.sopClass) return 'it does not say it is a CT image (no Modality / SOP class)';
   if (d.ts.unsupported) return `its pixel data is stored with ${d.ts.name} (transfer syntax ${d.tsUid}), which this app does not decode`;
   if (!d.pixel) return 'it has no pixel data';
   if (!d.rows || !d.cols) return 'it has no Rows/Columns';
@@ -350,9 +343,9 @@ function imageProblem(d, want = 'CT') {
 /**
  * Read headers of all files and group them into series.
  * Returns { series: [{ uid, description, files: [{file, d}], count, problem }], skipped, notDicom }.
- * `read(file)` returns a Uint8Array. `modality`: 'CT' or 'MR', the only kind of image accepted.
+ * `read(file)` returns a Uint8Array.
  */
-export async function scanDicomFiles(files, read, progress = () => {}, modality = 'CT') {
+export async function scanDicomFiles(files, read, progress = () => {}) {
   const groups = new Map();
   const reasons = new Map();
   let notDicom = 0, done = 0;
@@ -366,7 +359,7 @@ export async function scanDicomFiles(files, read, progress = () => {}, modality 
     if (!groups.has(uid)) groups.set(uid, { uid, description: d.seriesDescription || '', images: [], problems: new Map() });
     const g = groups.get(uid);
     for (const h of sliceHeaders(d)) {
-      const problem = imageProblem(h, modality);
+      const problem = imageProblem(h);
       if (problem) g.problems.set(problem, (g.problems.get(problem) || 0) + 1);
       else g.images.push({ file, d: h });
     }

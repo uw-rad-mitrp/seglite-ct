@@ -1,5 +1,5 @@
 // Writers for the two DICOM result objects: Segmentation (binary, one frame per structure and
-// slice) and RT Structure Set (closed planar contours). Both reference the source images (CT or MR) and
+// slice) and RT Structure Set (closed planar contours). Both reference the source CT images and
 // carry its patient, study and frame-of-reference identifiers. No dependencies.
 //
 // `src` everywhere is the `dicom` object returned by loadSeries() in dicom.js; `labels` is the label
@@ -136,8 +136,8 @@ function common(src, o) {
     [0x00080012, 'DA', o.now.date], [0x00080013, 'TM', o.now.time],
     [0x00080016, 'UI', o.sopClass], [0x00080018, 'UI', o.sopInstance],
     [0x00080021, 'DA', o.now.date], [0x00080031, 'TM', o.now.time],
-    [0x00080060, 'CS', o.modality], [0x00080070, 'LO', o.product || 'SegLite-CT'],
-    [0x0008103e, 'LO', o.description], [0x00081090, 'LO', `${o.product || 'SegLite-CT'} in the browser`],
+    [0x00080060, 'CS', o.modality], [0x00080070, 'LO', 'SegLite-CT'],
+    [0x0008103e, 'LO', o.description], [0x00081090, 'LO', 'SegLite-CT in the browser'],
     [0x00181000, 'LO', 'none'], [0x00181020, 'LO', o.software],
     [0x0020000d, 'UI', src.studyUid], [0x0020000e, 'UI', o.seriesUid],
     [0x00200011, 'IS', o.seriesNumber], [0x00200013, 'IS', 1],
@@ -243,7 +243,7 @@ export function buildSegmentation(src, labels, o) {
     ];
   });
   const els = common(src, { now, sopClass: SEG_CLASS, sopInstance, modality: 'SEG', seriesUid: newUid(), seriesNumber: 9901,
-                            description: o.description, software: o.software, product: o.product });
+                            description: o.description, software: o.software });
   els.push(
     [0x00080008, 'CS', ['DERIVED', 'PRIMARY']], [0x00080023, 'DA', now.date], [0x00080033, 'TM', now.time],
     [0x00081115, 'SQ', [[[0x0008114a, 'SQ', instanceItems(src)], [0x0020000e, 'UI', src.seriesUid]]]],
@@ -256,7 +256,7 @@ export function buildSegmentation(src, labels, o) {
     [0x00280010, 'US', rows], [0x00280011, 'US', cols], [0x00280100, 'US', 1], [0x00280101, 'US', 1], [0x00280102, 'US', 0],
     [0x00280103, 'US', 0], [0x00282110, 'CS', '00'],
     [0x00620001, 'CS', 'BINARY'], [0x00620013, 'CS', 'NO'],
-    [0x00620002, 'SQ', ids.map((id, s) => segmentItem(s + 1, o.names[id] || `label_${id}`, [o.colors[3 * id], o.colors[3 * id + 1], o.colors[3 * id + 2]], o.product || 'SegLite-CT'))],
+    [0x00620002, 'SQ', ids.map((id, s) => segmentItem(s + 1, o.names[id] || `label_${id}`, [o.colors[3 * id], o.colors[3 * id + 1], o.colors[3 * id + 2]], 'SegLite-CT'))],
     [0x00700080, 'CS', 'TOTALSEG_SMALL'], [0x00700081, 'LO', o.description], [0x00700084, 'PN', ''],
     [0x52009229, 'SQ', [[
       [0x00209116, 'SQ', [[[0x00200037, 'DS', [...src.rowDir, ...src.colDir]]]]],
@@ -349,10 +349,10 @@ export function buildStructureSet(src, labels, o) {
   const now = stamp(), sopInstance = newUid();
   const name = (id) => o.names[id] || `label_${id}`;
   const els = common(src, { now, sopClass: RTSTRUCT_CLASS, sopInstance, modality: 'RTSTRUCT', seriesUid: newUid(), seriesNumber: 9902,
-                            description: o.description, software: o.software, product: o.product });
+                            description: o.description, software: o.software });
   els.push(
     [0x00081070, 'PN', ''],
-    [0x30060002, 'SH', o.product || 'SegLite-CT'], [0x30060004, 'LO', o.description], [0x30060008, 'DA', now.date], [0x30060009, 'TM', now.time],
+    [0x30060002, 'SH', 'SegLite-CT'], [0x30060004, 'LO', o.description], [0x30060008, 'DA', now.date], [0x30060009, 'TM', now.time],
     [0x30060010, 'SQ', [[
       [0x00200052, 'UI', src.frameOfReference],
       [0x30060012, 'SQ', [[

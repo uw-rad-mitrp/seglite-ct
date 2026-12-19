@@ -3,9 +3,6 @@
 // Apache-2.0). Each entry is a list of (code, meaning) pairs, in this order: property category,
 // property type, type modifier (laterality), anatomic region, region modifier. Trailing pairs
 // that do not apply are left out; an empty pair in the middle means 'none'. All codes are SCT.
-// lung_left and lung_right (SegLite-MR, task total_mr) are not in that file and were added by
-// hand. Two more MR structures, vertebrae and intervertebral_discs, have no entry: like any name
-// missing here they are written with a private code (see segmentItem in dicomwrite.js).
 export const CODES = {
   spleen: ["123037004", "Anatomical Structure", "78961009", "Spleen"],
   kidney_right: ["123037004", "Anatomical Structure", "64033007", "Kidney", "24028007", "Right"],
@@ -21,8 +18,6 @@ export const CODES = {
   lung_upper_lobe_right: ["123037004", "Anatomical Structure", "45653009", "Upper lobe of lung", "24028007", "Right"],
   lung_middle_lobe_right: ["123037004", "Anatomical Structure", "72481006", "Middle lobe of right lung"],
   lung_lower_lobe_right: ["123037004", "Anatomical Structure", "90572001", "Lower lobe of lung", "24028007", "Right"],
-  lung_left: ["123037004", "Anatomical Structure", "39607008", "Lung", "7771000", "Left"],
-  lung_right: ["123037004", "Anatomical Structure", "39607008", "Lung", "24028007", "Right"],
   esophagus: ["123037004", "Anatomical Structure", "32849002", "Esophagus"],
   trachea: ["123037004", "Anatomical Structure", "44567001", "Trachea"],
   thyroid_gland: ["123037004", "Anatomical Structure", "69748006", "Thyroid gland"],
