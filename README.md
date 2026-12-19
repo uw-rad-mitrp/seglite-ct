@@ -1,13 +1,13 @@
 <p align="center"><img src="img/logo.webp" alt="SegLite-CT" width="520"></p>
 
+<p align="center"><a href="https://uw-rad-mitrp.github.io/seglite-ct/"><b>Open SegLite-CT in your browser</b></a> · For MR: <a href="https://uw-rad-mitrp.github.io/seglite-mr/">SegLite-MR</a> (<a href="https://github.com/uw-rad-mitrp/seglite-mr">repository</a>)</p>
+
 # SegLite-CT
 
 Resource-efficient whole-body CT segmentation. SegLite-CT labels the 117 anatomical structures of
 TotalSegmentator's `total` task with one compact dilated-convolution network (4.2 million parameters,
 8 MB) that processes the whole examination in one pass. It runs on a GPU in under a second, on a
 processor without a GPU in a few seconds, and in a web page on a laptop or a telephone.
-
-For MR, see [SegLite-MR](https://github.com/uw-rad-mitrp/seglite-mr), which has its own site.
 
 **Research use only. Not a medical device.** Not for diagnosis, treatment decisions or any other
 clinical use.
