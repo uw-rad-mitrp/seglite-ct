@@ -22,11 +22,13 @@ the site SegLite-CT predate this.
   `seglite-ct-isolate`, `seglite-ct-bench-v1`), the benchmark's file formats and names, and the
   name of the local certificate authority made by `serve.py`, so nothing saved or installed
   earlier stops working.
-- **The address (2026-12-18).** `og:url` and `og:image` in `index.html` now point at
-  `https://uw-rad-mitrp.github.io/seglite/`, ahead of the repository rename. The repository is
-  still `uw-rad-mitrp/seglite-ct`: it must be renamed to `seglite` on GitHub before or together
-  with publishing this branch, or the social preview points at an address that does not exist.
-  After the rename GitHub Pages serves the new address only (the old one does not redirect).
+- **The address (2026-12-18).** The repository was renamed from `uw-rad-mitrp/seglite-ct` to
+  `uw-rad-mitrp/seglite` and this work was published to `main`, so the site is at
+  `https://uw-rad-mitrp.github.io/seglite/`; `og:url`, `og:image` and the README point there. The
+  old Pages address `.../seglite-ct/` now answers 404 (GitHub Pages does not redirect after a
+  rename; git and github.com links to the old repository name do redirect). Checked on the live
+  site in headless Chromium: s0015 (MR, refined) gives the same bytes as the local run, with no
+  console messages and requests to the site's own origin only.
 - Checked in headless Chromium after the change: s0013 (CT, refined) gives the same bytes as
   before, s0015 (MR, refined, NIfTI) the same labels as on 2026-12-17, and both pages load with the
   cropped logo and no console errors. The MR description for DICOM input was not run again.
