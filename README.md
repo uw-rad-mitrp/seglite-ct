@@ -1,10 +1,10 @@
-<p align="center"><img src="img/logo.webp" alt="SegLite-CT" width="520"></p>
+<p align="center"><img src="img/logo.webp" alt="SegLite" width="400"></p>
 
-# SegLite-CT in the browser
+# SegLite in the browser
 
-Whole-body CT segmentation that runs entirely in a web page. SegLite-CT labels the 117 anatomical
-structures of TotalSegmentator's `total` task with one compact network (about 4 million
-parameters, 3 mm, one pass). The scan is read and processed on the user's own device: **nothing is
+CT and MR segmentation that runs entirely in a web page. SegLite-CT labels the 117 anatomical
+structures of TotalSegmentator's `total` task in CT, and SegLite-MR the 50 structures of its
+`total_mr` task in MR, each with one compact network (about 4 million parameters, 3 mm, one pass). The scan is read and processed on the user's own device: **nothing is
 uploaded**.
 
 **Research use only. Not a medical device.** Not for diagnosis, treatment decisions or any other
@@ -57,7 +57,7 @@ OpenJPEG and OpenJPH through the Cornerstone codecs (MIT/BSD). Label definitions
 examinations come from the TotalSegmentator CT dataset (Wasserthal et al., Radiology: Artificial
 Intelligence 2023; dataset CC BY 4.0, doi:10.5281/zenodo.10047292). SegLite-MR was trained and evaluated on the
 TotalSegmentator MRI dataset v3.0.0 (Akinci D'Antonoli et al., arXiv:2405.19492; dataset CC BY 4.0,
-doi:10.5281/zenodo.22688334). SegLite-CT is an independent
+doi:10.5281/zenodo.22688334). SegLite is an independent
 project and is not affiliated with TotalSegmentator.
 
 ## License

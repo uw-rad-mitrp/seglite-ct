@@ -1,7 +1,34 @@
-# SegLite-CT in the browser: development notes
+# SegLite in the browser: development notes
 
 The short description is in [README.md](README.md). This file is the dated record of how the site
 works and what was checked.
+
+## One site for both models: SegLite (2026-12-18)
+
+With two models in it the site is named **SegLite**; the models keep their names, SegLite-CT and
+SegLite-MR (as do the Python packages `seglite_ct` and `seglite_mr`). Older notes below that call
+the site SegLite-CT predate this.
+
+- Changed: page titles, the heading and introduction, the description and `og:` texts,
+  `manifest.webmanifest`, the logo's alternative text, the README, and the console prefix.
+- `img/logo.webp`, `img/logo-dark.webp` and `img/social.png` are the earlier artwork with the
+  "-CT" cut off (the social image re-centred); the mark and the icons are unchanged. They are a
+  stand-in until artwork for the new name is supplied.
+- Kept on purpose: what a result says made it. DICOM manufacturer, algorithm name and structure
+  set label are the model's name. For DICOM input the label map's NIfTI description is
+  `SegLite-CT (browser)` or, new, `SegLite-MR (browser)`; for NIfTI input the source header is
+  copied as before. CT label maps stay byte-identical. Download names keep
+  `seglite-ct` / `seglite-mr`. Also kept: the browser storage keys (`seglite-ct-run`,
+  `seglite-ct-isolate`, `seglite-ct-bench-v1`), the benchmark's file formats and names, and the
+  name of the local certificate authority made by `serve.py`, so nothing saved or installed
+  earlier stops working.
+- **Not done: the address.** The repository is still `uw-rad-mitrp/seglite-ct` and `og:url` /
+  `og:image` in `index.html` still point at `https://uw-rad-mitrp.github.io/seglite-ct/`. If the
+  repository is renamed, GitHub Pages serves the new address only (the old one does not
+  redirect), and those two lines must change with it.
+- Checked in headless Chromium after the change: s0013 (CT, refined) gives the same bytes as
+  before, s0015 (MR, refined, NIfTI) the same labels as on 2026-12-17, and both pages load with the
+  cropped logo and no console errors. The MR description for DICOM input was not run again.
 
 ## MR: SegLite-MR in the same page (2026-12-17)
 

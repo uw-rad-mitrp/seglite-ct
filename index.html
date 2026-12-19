@@ -6,10 +6,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="Segment 117 anatomical structures in a CT scan entirely in your browser. Nothing is uploaded. Research use only.">
-<title>SegLite-CT · CT segmentation in your browser</title>
-<meta property="og:title" content="SegLite-CT">
-<meta property="og:description" content="Segment 117 anatomical structures in a CT scan entirely in your browser. Nothing is uploaded. Research use only.">
+<meta name="description" content="Segment anatomical structures in a CT or MR scan entirely in your browser: 117 structures in CT, 50 in MR. Nothing is uploaded. Research use only.">
+<title>SegLite · CT and MR segmentation in your browser</title>
+<meta property="og:title" content="SegLite">
+<meta property="og:description" content="Segment anatomical structures in a CT or MR scan entirely in your browser: 117 structures in CT, 50 in MR. Nothing is uploaded. Research use only.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://uw-rad-mitrp.github.io/seglite-ct/img/social.png">
 <meta property="og:url" content="https://uw-rad-mitrp.github.io/seglite-ct/">
@@ -28,10 +28,10 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="brand">
-    <a class="logo" href="./" aria-label="SegLite-CT, home">
+    <a class="logo" href="./" aria-label="SegLite, home">
       <picture>
         <source srcset="img/logo-dark.webp" media="(prefers-color-scheme: dark)">
-        <img src="img/logo.webp" width="900" height="256" alt="SegLite-CT">
+        <img src="img/logo.webp" width="688" height="256" alt="SegLite">
       </picture>
     </a>
     <nav aria-label="Pages">
@@ -40,8 +40,8 @@
     </nav>
   </div>
   <div class="hero">
-    <h1>Whole-body CT segmentation, <span class="hot">in your browser</span></h1>
-    <p class="lede">SegLite-CT labels 117 anatomical structures in one pass with a compact network that runs on this device. For MR, SegLite-MR labels 50 structures the same way.</p>
+    <h1>CT and MR segmentation, <span class="hot">in your browser</span></h1>
+    <p class="lede">SegLite labels anatomical structures in one pass with compact networks that run on this device: SegLite-CT for 117 structures in CT, SegLite-MR for 50 structures in MR.</p>
     <ul class="chips" aria-label="At a glance">
       <li>117 structures in CT</li>
       <li>50 structures in MR</li>
@@ -49,7 +49,7 @@
       <li>Runs on this device</li>
       <li>Nothing uploaded</li>
     </ul>
-    <p class="credit">Trained and evaluated on the <a href="https://doi.org/10.5281/zenodo.10047292" rel="noopener">TotalSegmentator CT dataset</a> (<a href="https://doi.org/10.1148/ryai.230024" rel="noopener">Wasserthal et al., 2023</a>), used under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>. SegLite-MR was trained and evaluated on the <a href="https://doi.org/10.5281/zenodo.22688334" rel="noopener">TotalSegmentator MRI dataset</a> v3.0.0 (<a href="https://arxiv.org/abs/2405.19492" rel="noopener">Akinci D'Antonoli et al.</a>), also used under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>. SegLite-CT is an independent project and is not affiliated with TotalSegmentator.</p>
+    <p class="credit">Trained and evaluated on the <a href="https://doi.org/10.5281/zenodo.10047292" rel="noopener">TotalSegmentator CT dataset</a> (<a href="https://doi.org/10.1148/ryai.230024" rel="noopener">Wasserthal et al., 2023</a>), used under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>. SegLite-MR was trained and evaluated on the <a href="https://doi.org/10.5281/zenodo.22688334" rel="noopener">TotalSegmentator MRI dataset</a> v3.0.0 (<a href="https://arxiv.org/abs/2405.19492" rel="noopener">Akinci D'Antonoli et al.</a>), also used under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>. SegLite is an independent project and is not affiliated with TotalSegmentator.</p>
   </div>
   <p class="notice" role="note">
     <strong>Research use only. Not a medical device.</strong>
@@ -58,7 +58,7 @@
   </p>
 </header>
 
-<noscript><p class="error">SegLite-CT needs JavaScript: the segmentation runs in this page.</p></noscript>
+<noscript><p class="error">SegLite needs JavaScript: the segmentation runs in this page.</p></noscript>
 <main id="main">
   <section class="card" aria-labelledby="h-input">
     <h2 id="h-input">1. Choose a CT scan</h2>

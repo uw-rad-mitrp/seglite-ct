@@ -159,7 +159,7 @@ export async function readNifti(bytes, mark = () => {}) {
  * file its header is reused (as the Python tool does), otherwise a fresh header with the
  * affine as sform is written.
  */
-export function writeLabelNifti(labels, dims, affine, srcHeader = null) {
+export function writeLabelNifti(labels, dims, affine, srcHeader = null, product = 'SegLite-CT') {
   const out = new Uint8Array(352 + labels.length);
   const dv = new DataView(out.buffer);
   if (srcHeader) {
@@ -174,7 +174,7 @@ export function writeLabelNifti(labels, dims, affine, srcHeader = null) {
     dv.setInt16(252, 0, true);                // qform_code: none
     dv.setInt16(254, 1, true);                // sform_code: scanner coordinates
     for (let i = 0; i < 12; i++) dv.setFloat32(280 + 4 * i, affine[i], true);
-    const desc = new TextEncoder().encode('SegLite-CT (browser)');
+    const desc = new TextEncoder().encode(`${product} (browser)`);
     out.set(desc, 148);
   }
   dv.setInt16(40, 3, true);

@@ -412,7 +412,7 @@ async function segment({ mode, backend, cleanup, memory }) {
   // MR values have no unit and differ from scan to scan, so no intensity statistics are reported for MR
   const stats = P.labelStats(seg, vol.cdims, MR ? null : vol.data).map((s) => ({ ...s, name: meta.labels[s.id] || `label_${s.id}`, mL: s.voxels * mm3 / 1000 }));
   const native = G.reorient(seg, vol.srcDims, vol.ornt, false);
-  const nii = await gzip(writeLabelNifti(native, vol.srcDims, vol.affine, vol.header));
+  const nii = await gzip(writeLabelNifti(native, vol.srcDims, vol.affine, vol.header, PRODUCT));
   // in canonical orientation `native` is `seg` itself, whose buffer is handed to the page below
   last = { native: native === seg ? seg.slice() : native };
   t.finish = performance.now() - t0;
@@ -487,7 +487,7 @@ async function check({ ref }) {
 // Full text goes to the console; the page gets it without the runtime's build-machine paths.
 function gpuError(e) {
   const m = String((e && e.message) || e);
-  console.warn('[SegLite-CT] WebGPU error:', m);
+  console.warn('[SegLite] WebGPU error:', m);
   if (/Failed to compile the shader/i.test(m)) return "this browser's WebGPU could not compile the 3D convolution shader";
   const core = /\[ONNXRuntimeError\][^\n]*/.exec(m);
   return (core ? core[0] : m).replace(/\/\S*\/onnxruntime\/core\//g, '').replace(/\s+/g, ' ').trim().slice(0, 300);

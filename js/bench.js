@@ -542,7 +542,7 @@ async function run(standard) {
   state.running = false;
   const ok = out.examinations.filter((e) => !e.error).length;
   setStatus(`${state.stop ? 'Stopped' : 'Finished'}: ${ok} of ${out.examinations.length} examination${out.examinations.length === 1 ? '' : 's'} completed. Download the results below.`);
-  document.title = `${state.stop ? 'Stopped' : 'Done'} · Benchmark · SegLite-CT`;
+  document.title = `${state.stop ? 'Stopped' : 'Done'} · Benchmark · SegLite`;
   $('dl-tar').hidden = !state.labels.length;
   renderTable();
   refresh();
