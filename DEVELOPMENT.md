@@ -51,6 +51,14 @@ How it is put together:
   have no entry and are written with the existing fallback: a private `99TOTALSEG` code carrying
   the name. The page says so under "About".
 
+**Credit for the MRI dataset (2026-12-18).** SegLite-MR was trained on the TotalSegmentator MRI
+dataset v3.0.0 (Wasserthal and Akinci D'Antonoli, University Hospital Basel;
+<https://doi.org/10.5281/zenodo.22688334>, all versions 10.5281/zenodo.11367004). Its Zenodo
+record, read on 2026-12-18, gives the licence as CC BY 4.0, states no further restriction, and
+asks that the paper be cited, linking <https://arxiv.org/abs/2405.19492>. The front page, its
+footer and the README carry that credit. The record lists no journal DOI, so the arXiv link is
+used; no MRI scan is distributed with the site.
+
 ### MR checks (2026-12-17)
 
 Headless Chromium (Playwright build 1243), WebAssembly with 4 threads, 4-core Linux machine, page

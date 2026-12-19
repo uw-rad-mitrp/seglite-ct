@@ -55,7 +55,9 @@ headers for that, and on hosts that cannot (GitHub Pages) a small service worker
 Built on [ONNX Runtime Web](https://onnxruntime.ai/) (MIT). Compressed DICOM is decoded with CharLS,
 OpenJPEG and OpenJPH through the Cornerstone codecs (MIT/BSD). Label definitions and the benchmark
 examinations come from the TotalSegmentator CT dataset (Wasserthal et al., Radiology: Artificial
-Intelligence 2023; dataset CC BY 4.0, doi:10.5281/zenodo.10047292). SegLite-CT is an independent
+Intelligence 2023; dataset CC BY 4.0, doi:10.5281/zenodo.10047292). SegLite-MR was trained and evaluated on the
+TotalSegmentator MRI dataset v3.0.0 (Akinci D'Antonoli et al., arXiv:2405.19492; dataset CC BY 4.0,
+doi:10.5281/zenodo.22688334). SegLite-CT is an independent
 project and is not affiliated with TotalSegmentator.
 
 ## License
