@@ -15,6 +15,10 @@ clinical use.
 This repository holds the website (try it at <https://uw-rad-mitrp.github.io/seglite-ct/>), the Python
 package with its trained weights, and the per-examination results on the public test partition.
 
+- **Paper:** McMillan AB. *SegLite-CT: Resource-Efficient Whole-Body CT Segmentation.*
+  [arXiv:2612.32524](https://arxiv.org/abs/2612.32524)
+- **Weights on Hugging Face:** [mitrp/seglite-ct](https://huggingface.co/mitrp/seglite-ct)
+
 ## Results
 
 On the 89 examinations of the test partition of the TotalSegmentator CT dataset, at native resolution
