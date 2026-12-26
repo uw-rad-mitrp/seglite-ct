@@ -30,7 +30,14 @@ DEFAULT_WEIGHTS = Path(os.environ.get("SEGLITE_CT_WEIGHTS") or os.environ.get(  
 
 
 def load_model(weights=DEFAULT_WEIGHTS, device="cuda"):
-    """Load a 3 mm network, or a 1.5 mm model (3 mm network + detail stage) if the file holds one."""
+    """Load a 3 mm network, or a 1.5 mm model (3 mm network + detail stage) if the file holds one.
+    `weights` is a file, or "3mm" / "1.5mm" to take the released weights from the Hugging Face Hub;
+    the default file is also taken from there when the package was installed without the repository."""
+    from .hub import FILES, download_weights
+    if str(weights) in FILES:
+        weights = download_weights(str(weights))
+    elif Path(weights) == DEFAULT_WEIGHTS and not DEFAULT_WEIGHTS.exists():
+        weights = download_weights("3mm")
     s = torch.load(weights, map_location="cpu", weights_only=False)
     state = s["ema"] if "ema" in s else s["state_dict"]
     state = {k: v.float() for k, v in state.items()}
@@ -323,7 +330,8 @@ def main():
     ap.add_argument("-i", "--input", required=True, help="CT NIfTI file")
     ap.add_argument("-o", "--output", required=True,
                     help="*.nii.gz -> one multilabel file; otherwise a directory with one mask per structure")
-    ap.add_argument("-w", "--weights", default=str(DEFAULT_WEIGHTS))
+    ap.add_argument("-w", "--weights", default=str(DEFAULT_WEIGHTS),
+                    help='weights file, or "3mm" / "1.5mm" to download the released weights from Hugging Face')
     ap.add_argument("-d", "--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--nearest", action="store_true",
                     help="nearest-neighbour upsampling of the 3 mm labels (fastest, blockier edges)")

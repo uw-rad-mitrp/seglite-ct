@@ -9,7 +9,7 @@ description = "SegLite-CT: resource-efficient whole-body CT segmentation (117 st
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
-dependencies = ["torch>=2.1", "numpy", "nibabel"]
+dependencies = ["torch>=2.1", "numpy", "nibabel", "huggingface_hub"]
 
 [project.optional-dependencies]
 train = ["scipy", "tqdm"]

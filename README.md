@@ -41,7 +41,15 @@ accuracy matters. The per-examination numbers behind the table are in [results/]
 pip install git+https://github.com/uw-rad-mitrp/seglite-ct.git
 ```
 
-or, from a clone, `pip install -e .`. The weights are in `weights/` (clone the repository to get them).
+or, from a clone, `pip install -e .`. The weights are in `weights/` of the repository and on
+[Hugging Face](https://huggingface.co/mitrp/seglite-ct); `-w 3mm` or `-w 1.5mm` downloads them from
+there, so no clone is needed:
+
+```bash
+seglite-ct -i ct.nii.gz -o seg.nii.gz -w 1.5mm
+```
+
+With a clone, give the file:
 
 ```bash
 seglite-ct -i ct.nii.gz -o seg.nii.gz -w weights/seglite_ct_3mm.pt
@@ -51,7 +59,7 @@ seglite-ct -i ct.nii.gz -o seg.nii.gz -w weights/seglite_ct_3mm.pt
 seglite-ct -i ct.nii.gz -o seg.nii.gz -w weights/seglite_ct_1p5mm_adapter.pt
 ```
 
-The first command runs the 3 mm network and the second adds the 1.5 mm stage. An output name ending in
+Of these two, the first runs the 3 mm network and the second adds the 1.5 mm stage. An output name ending in
 `.nii.gz` gives one multilabel file; any other name gives a directory with one binary mask per
 structure. Output is on the input's own voxel grid and orientation, and the label numbers
 ([seglite_ct/labels.py](seglite_ct/labels.py)) are those of TotalSegmentator's `total` task.
@@ -61,7 +69,7 @@ From Python:
 
 ```python
 from seglite_ct.infer import load_model, segment_nifti
-model = load_model("weights/seglite_ct_3mm.pt", device="cuda")
+model = load_model("3mm", device="cuda")        # "1.5mm", or a weights file
 seg_img, timings = segment_nifti(model, "ct.nii.gz", "seg.nii.gz")
 ```
 
