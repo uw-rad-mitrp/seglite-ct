@@ -89,6 +89,71 @@ def downsample2(x: torch.Tensor) -> torch.Tensor:
     return F.avg_pool3d(x, 2)
 
 
+def _axis_weights(n_out: int, n_in: int, device):
+    """Indices of the two neighbours and the weight of the second, for each of `n_out` output positions."""
+    s = ((torch.arange(n_out, device=device, dtype=torch.float32) + 0.5) * (n_in / n_out) - 0.5).clamp_(0, n_in - 1)
+    i0 = s.floor().long()
+    return i0, (i0 + 1).clamp_(max=n_in - 1), s - i0
+
+
+def _lerp(x: torch.Tensor, ax: int, i0: torch.Tensor, i1: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+    shape = [1] * x.dim()
+    shape[ax] = -1
+    return torch.lerp(x.index_select(ax, i0), x.index_select(ax, i1), w.view(shape))
+
+
+@torch.no_grad()
+def detail_labels(detail: DetailStage, f3: torch.Tensor, x15: torch.Tensor, device="cuda",
+                  slab_voxels: float = 1.5e6) -> torch.Tensor:
+    """Labels of the detail stage on the 1.5 mm grid, slab by slab along X (uint8, on the CPU).
+
+    f3: (1,C,fx,fy,fz) features of the 3 mm network; x15: normalised (X,Y,Z) volume at 1.5 mm, on the CPU.
+    Without a GPU the features are interpolated to each slab one axis at a time (trilinear interpolation is
+    separable) and the 1x1x1 classifier is applied as one matrix product with voxels as rows.  This gives the
+    result of `grid_sample` followed by the convolution, which is what runs on a GPU, in about half the time.
+    """
+    nx, ny, nz = x15.shape
+    fx, fy, fz = f3.shape[2:]
+    out = torch.empty((nx, ny, nz), dtype=torch.uint8)
+    halo = detail.halo
+    step = max(1, int(slab_voxels * 24 / detail.config["out_ch"] // (ny * nz)))
+    slabs = [(x0, min(nx, x0 + step), max(0, x0 - halo), min(nx, min(nx, x0 + step) + halo)) for x0 in range(0, nx, step)]
+
+    if device == "cpu":
+        ax_x, ax_y, ax_z = (_axis_weights(n, m, device) for n, m in ((nx, fx), (ny, fy), (nz, fz)))
+        weight = detail.classifier.weight.flatten(1).t().contiguous()      # (C, classes)
+        for x0, x1, a0, a1 in slabs:                        # rows a0:a1 include the halo
+            i0, i1, w = (v[a0:a1] for v in ax_x)
+            lo, hi = int(i0[0]), int(i1[-1]) + 1
+            ctx = _lerp(_lerp(f3[:, :, lo:hi].float(), 4, *ax_z), 3, *ax_y)
+            ctx = _lerp(ctx, 2, i0 - lo, i1 - lo, w)
+            f = detail.features(x15[a0:a1][None, None], ctx)[0, :, x0 - a0:x1 - a0]
+            del ctx
+            logits = torch.addmm(detail.classifier.bias, f.permute(1, 2, 3, 0).reshape(-1, f.shape[0]), weight)
+            out[x0:x1] = logits.argmax(1).to(torch.uint8).view(x1 - x0, ny, nz)
+        return out
+
+    def src(n_out, n_in):       # centre of output voxel o in input index space (align_corners=False)
+        return (torch.arange(n_out, device=device, dtype=torch.float32) + 0.5) * (n_in / n_out) - 0.5
+
+    sx = src(nx, fx)
+    gy = (src(ny, fy) + 0.5) * (2.0 / fy) - 1.0
+    gz = (src(nz, fz) + 0.5) * (2.0 / fz) - 1.0
+    for x0, x1, a0, a1 in slabs:
+        s = sx[a0:a1]
+        lo = max(0, int(math.floor(float(s[0]))))
+        hi = max(lo + 1, min(fx, int(math.ceil(float(s[-1]))) + 1))
+        gx = (s - lo + 0.5) * (2.0 / (hi - lo)) - 1.0
+        grid = torch.stack(torch.broadcast_tensors(gz[None, None, :], gy[None, :, None], gx[:, None, None]), -1)[None]
+        ctx = F.grid_sample(f3[:, :, lo:hi].float(), grid, mode="bilinear", padding_mode="border",
+                            align_corners=False)
+        img = x15[a0:a1].to(device)[None, None]
+        with torch.autocast("cuda", dtype=torch.float16):
+            logits = detail(img, ctx)[:, :, x0 - a0:x1 - a0]
+            out[x0:x1] = logits.argmax(1)[0].to(torch.uint8).cpu()
+    return out
+
+
 def segment_array_fine(model: FineSegNet, vol: np.ndarray, spacing, device="cuda", slab_voxels: float = 1.5e6,
                        crop: bool = True):
     """vol: (X,Y,Z) HU array in RAS orientation -> uint8 labels on the same grid, and timings.
@@ -130,32 +195,7 @@ def _segment_array_fine(model: FineSegNet, vol: np.ndarray, spacing, device="cud
     t["network"] = time.time() - t0
     t0 = time.time()
 
-    nx, ny, nz = shape15
-    fx, fy, fz = f3.shape[2:]
-
-    def src(n_out, n_in):       # centre of output voxel o in input index space (align_corners=False)
-        return (torch.arange(n_out, device=device, dtype=torch.float32) + 0.5) * (n_in / n_out) - 0.5
-
-    sx = src(nx, fx)
-    gy = (src(ny, fy) + 0.5) * (2.0 / fy) - 1.0
-    gz = (src(nz, fz) + 0.5) * (2.0 / fz) - 1.0
-    out = torch.empty(shape15, dtype=torch.uint8)
-    step = max(1, int(slab_voxels * 24 / model.detail.config["out_ch"] // (ny * nz)))
-    amp = torch.autocast("cuda", dtype=torch.float16, enabled=device != "cpu")
-    for x0 in range(0, nx, step):
-        x1 = min(nx, x0 + step)
-        a0, a1 = max(0, x0 - model.detail.halo), min(nx, x1 + model.detail.halo)   # rows, with halo
-        s = sx[a0:a1]
-        lo = max(0, int(math.floor(float(s[0]))))
-        hi = max(lo + 1, min(fx, int(math.ceil(float(s[-1]))) + 1))
-        gx = (s - lo + 0.5) * (2.0 / (hi - lo)) - 1.0
-        grid = torch.stack(torch.broadcast_tensors(gz[None, None, :], gy[None, :, None], gx[:, None, None]), -1)[None]
-        ctx = F.grid_sample(f3[:, :, lo:hi].float(), grid, mode="bilinear", padding_mode="border",
-                            align_corners=False)
-        img = x15[a0:a1].to(device)[None, None]
-        with amp:
-            logits = model.detail(img, ctx)[:, :, x0 - a0:x0 - a0 + (x1 - x0)]
-            out[x0:x1] = logits.argmax(1)[0].to(torch.uint8).cpu()
+    out = detail_labels(model.detail, f3, x15, device, slab_voxels)
     if shape15 != native:       # other native spacings: nearest-neighbour back to the input grid
         idx = [((torch.arange(n) + 0.5) * (m / n)).long().clamp_(max=m - 1) for n, m in zip(native, shape15)]
         out = out[idx[0]][:, idx[1]][:, :, idx[2]]
